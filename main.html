@@ -1,0 +1,320 @@
+import React, { useState, useRef, useEffect } from 'react';
+import {
+    Play,
+    Pause,
+    SkipBack,
+    SkipForward,
+    Volume2,
+    VolumeX,
+    BarChart2
+} from 'lucide-react';
+
+// --- Playlist Data ---
+const playlistData = [
+    {
+        title: "Acoustic Breeze",
+        artist: "SoundHelix",
+        src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
+        cover: "https://placehold.co/400x400/a9a9a9/ffffff?text=Acoustic"
+    },
+    {
+        title: "Electronic Dance",
+        artist: "SoundHelix",
+        src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
+        cover: "https://placehold.co/400x400/808080/ffffff?text=Dance"
+    },
+    {
+        title: "Pop Anthem",
+        artist: "SoundHelix",
+        src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3",
+        cover: "https://placehold.co/400x400/696969/ffffff?text=Pop"
+    },
+    {
+        title: "Classical Mood",
+        artist: "SoundHelix",
+        src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3",
+        cover: "https://placehold.co/400x400/a9a9a9/ffffff?text=Classical"
+    }
+];
+
+// --- Helper Function ---
+const formatTime = (seconds) => {
+    const minutes = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${minutes}:${secs < 10 ? '0' : ''}${secs}`;
+};
+
+// --- Custom Range Input Component ---
+const CustomRange = ({ min, max, value, step, onChange, className }) => {
+    const [progress, setProgress] = useState(0);
+
+    useEffect(() => {
+        // Ensure max is not 0 to avoid division by zero
+        const newProgress = max > 0 ? ((value - min) / (max - min)) * 100 : 0;
+        setProgress(newProgress);
+    }, [value, min, max]);
+
+    return (
+        <div className={`relative ${className}`}>
+            <input
+                type="range"
+                min={min}
+                max={max}
+                value={value}
+                step={step}
+                onChange={onChange}
+                className="w-full h-1.5 bg-transparent appearance-none cursor-pointer group"
+            />
+            {/* Base Track */}
+            <div className="absolute top-1/2 left-0 w-full h-1.5 -translate-y-1/2 bg-white/20 rounded-full pointer-events-none"></div>
+            {/* Progress Track */}
+            <div
+                className="absolute top-1/2 left-0 h-1.5 -translate-y-1/2 bg-white rounded-full pointer-events-none transition-all duration-75"
+                style={{ width: `${progress}%` }}
+            ></div>
+            {/* Thumb */}
+            <div
+                className="absolute top-1/2 w-3.5 h-3.5 -translate-y-1/2 bg-white rounded-full shadow pointer-events-none transition-all duration-75 group-hover:scale-110"
+                style={{ left: `calc(${progress}% - 7px)` }}
+            ></div>
+        </div>
+    );
+};
+
+
+// --- Main Player Component ---
+const Player = () => {
+    const [currentTrackIndex, setCurrentTrackIndex] = useState(0);
+    const [isPlaying, setIsPlaying] = useState(false);
+    const [currentTime, setCurrentTime] = useState(0);
+    const [duration, setDuration] = useState(0);
+    const [volume, setVolume] = useState(0.75);
+    const [isMuted, setIsMuted] = useState(false);
+
+    const audioRef = useRef(null);
+    const currentTrack = playlistData[currentTrackIndex];
+
+    // Effect to handle audio play/pause
+    useEffect(() => {
+        if (isPlaying) {
+            audioRef.current.play().catch(e => console.error("Play error:", e));
+        } else {
+            audioRef.current.pause();
+        }
+    }, [isPlaying]);
+
+    // Effect to handle track loading
+    useEffect(() => {
+        if (audioRef.current) {
+            audioRef.current.src = currentTrack.src;
+            audioRef.current.load();
+            if (isPlaying) {
+                audioRef.current.play().catch(e => console.error("Play error:", e));
+            }
+        }
+    }, [currentTrack]); // Only re-run when track changes
+
+     // Effect to handle volume changes
+    useEffect(() => {
+        if (audioRef.current) {
+            audioRef.current.volume = isMuted ? 0 : volume;
+        }
+    }, [volume, isMuted]);
+
+    // --- Event Handlers ---
+    const togglePlayPause = () => {
+        setIsPlaying(!isPlaying);
+    };
+
+    const nextTrack = () => {
+        setCurrentTrackIndex((prevIndex) => (prevIndex + 1) % playlistData.length);
+        setIsPlaying(true); // Auto-play next track
+    };
+
+    const prevTrack = () => {
+        setCurrentTrackIndex((prevIndex) => (prevIndex - 1 + playlistData.length) % playlistData.length);
+        setIsPlaying(true); // Auto-play previous track
+    };
+
+    const handleTrackSelect = (index) => {
+        setCurrentTrackIndex(index);
+        setIsPlaying(true);
+    };
+
+    const handleTimeUpdate = () => {
+        setCurrentTime(audioRef.current.currentTime);
+    };
+
+    const handleLoadedMetadata = () => {
+        setDuration(audioRef.current.duration);
+    };
+
+    const handleSeek = (e) => {
+        const newTime = parseFloat(e.target.value);
+        audioRef.current.currentTime = newTime;
+        setCurrentTime(newTime);
+    };
+    
+    const handleVolumeChange = (e) => {
+        const newVolume = parseFloat(e.target.value);
+        setVolume(newVolume);
+        setIsMuted(newVolume === 0);
+    };
+    
+    const toggleMute = () => {
+        setIsMuted(!isMuted);
+    };
+
+    return (
+        <>
+            {/* Styles for animations */}
+            <style>
+                {`
+                    @keyframes animate-gradient {
+                        0% { background-position: 0% 50%; }
+                        50% { background-position: 100% 50%; }
+                        100% { background-position: 0% 50%; }
+                    }
+                    .animate-gradient {
+                        background-size: 200% 200%;
+                        animation: animate-gradient 15s ease infinite;
+                    }
+                    @keyframes fade-slide-up {
+                        0% {
+                            opacity: 0;
+                            transform: translateY(20px);
+                        }
+                        100% {
+                            opacity: 1;
+                            transform: translateY(0);
+                        }
+                    }
+                    .animate-fade-slide-up {
+                        animation: fade-slide-up 0.5s ease-out forwards;
+                    }
+                    .animate-spin-slow {
+                        animation: spin 20s linear infinite;
+                    }
+                    @keyframes spin {
+                        from { transform: rotate(0deg); }
+                        to { transform: rotate(360deg); }
+                    }
+                `}
+            </style>
+        
+            <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 font-sans animate-gradient">
+                <audio
+                    ref={audioRef}
+                    onTimeUpdate={handleTimeUpdate}
+                    onLoadedMetadata={handleLoadedMetadata}
+                    onEnded={nextTrack}
+                />
+                
+                <div className="w-full max-w-md mx-4">
+                    {/* Main Player Card */}
+                    <div className="bg-black/30 backdrop-blur-xl text-white rounded-3xl shadow-2xl p-6 space-y-6 animate-fade-slide-up" style={{ animationDelay: '0.1s' }}>
+                        {/* Track Info */}
+                        <div className="flex items-center space-x-5">
+                            <img
+                                src={currentTrack.cover}
+                                alt="Album Cover"
+                                className={`w-24 h-24 rounded-2xl shadow-lg object-cover flex-shrink-0 transition-transform duration-500 ${isPlaying ? 'animate-spin-slow' : ''}`}
+                            />
+                            <div className="min-w-0">
+                                <h2 className="text-2xl font-bold truncate">{currentTrack.title}</h2>
+                                <p className="text-md text-white/70 truncate">{currentTrack.artist}</p>
+                            </div>
+                        </div>
+
+                        {/* Seek Bar and Time */}
+                        <div className="space-y-2">
+                            <CustomRange
+                                min={0}
+                                max={duration || 100}
+                                value={currentTime}
+                                step={0.1}
+                                onChange={handleSeek}
+                                className="w-full"
+                            />
+                            <div className="flex justify-between text-xs font-medium text-white/60">
+                                <span>{formatTime(currentTime)}</span>
+                                <span>{formatTime(duration)}</span>
+                            </div>
+                        </div>
+
+                        {/* Controls */}
+                        <div className="flex items-center justify-between">
+                            {/* Volume Control */}
+                            <div className="flex items-center w-24 space-x-2">
+                                <button onClick={toggleMute} className="text-white/70 hover:text-white transition-all transform hover:scale-110">
+                                    {isMuted || volume === 0 ? <VolumeX size={20} /> : <Volume2 size={20} />}
+                                </button>
+                                <CustomRange
+                                    min={0}
+                                    max={1}
+                                    value={isMuted ? 0 : volume}
+                                    step={0.01}
+                                    onChange={handleVolumeChange}
+                                    className="w-full"
+                                />
+                            </div>
+                            
+                            {/* Main Controls */}
+                            <div className="flex items-center justify-center space-x-5">
+                                <button onClick={prevTrack} className="p-2 text-white/70 hover:text-white transition-all transform hover:scale-110">
+                                    <SkipBack size={28} className="fill-current" />
+                                </button>
+                                
+                                <button
+                                    onClick={togglePlayPause}
+                                    className="p-4 bg-white text-indigo-500 rounded-full shadow-lg transition-all transform hover:scale-110 active:scale-100"
+                                >
+                                    {isPlaying ? <Pause size={32} className="fill-current" /> : <Play size={32} className="fill-current translate-x-0.5" />}
+                                </button>
+
+                                <button onClick={nextTrack} className="p-2 text-white/70 hover:text-white transition-all transform hover:scale-110">
+                                    <SkipForward size={28} className="fill-current" />
+                                </button>
+                            </div>
+
+                            {/* Spacer */}
+                            <div className="w-24"></div>
+                        </div>
+                    </div>
+
+                    {/* Playlist Card */}
+                    <div className="bg-black/10 backdrop-blur-lg text-white rounded-3xl shadow-2xl p-6 mt-6 max-h-64 overflow-y-auto animate-fade-slide-up" style={{ animationDelay: '0.2s' }}>
+                        <h3 className="text-xl font-bold mb-4">Playlist</h3>
+                        <div className="space-y-2">
+                            {playlistData.map((track, index) => (
+                                <div
+                                    key={index}
+                                    onClick={() => handleTrackSelect(index)}
+                                    className={`flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all transform hover:bg-white/25 ${
+                                        index === currentTrackIndex
+                                            ? 'bg-white/30'
+                                            : 'bg-white/10'
+                                    }`}
+                                >
+                                    <div className="flex items-center space-x-3 min-w-0">
+                                        <img src={track.cover} alt={track.title} className="w-10 h-10 rounded-md object-cover"/>
+                                        <div className="min-w-0">
+                                            <p className="font-semibold truncate">{track.title}</p>
+                                            <p className="text-sm text-white/70 truncate">{track.artist}</p>
+                                        </div>
+                                    </div>
+                                    {index === currentTrackIndex && isPlaying && (
+                                        <BarChart2 size={20} className="text-white animate-pulse flex-shrink-0" />
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </>
+    );
+};
+
+export default Player;
+
